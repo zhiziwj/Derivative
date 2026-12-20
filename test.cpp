@@ -153,20 +153,29 @@ private:
     }
 
     double parseTerm() {
-        double value = parsePower();
+        double value = parseUnary();
         while (!atEnd() && (peek() == "*" || peek() == "/")) {
             string op = tokens[pos++];
-            double rhs = parsePower();
+            double rhs = parseUnary();
             value = (op == "*") ? value * rhs : value / rhs;
         }
         return value;
     }
 
+    // Unary minus binds less tightly than "^" (so -2^2 == -(2^2)),
+    // but it is allowed on the right of "^" (so 2^-3 == 2^(-3)).
+    double parseUnary() {
+        if (accept("-")) {
+            return -parseUnary();
+        }
+        return parsePower();
+    }
+
     double parsePower() {
         double base = parseFactor();
         if (accept("^")) {
-            // Right associative.
-            double exponent = parsePower();
+            // Right associative, with a unary-minus-capable exponent.
+            double exponent = parseUnary();
             return std::pow(base, exponent);
         }
         return base;
@@ -348,14 +357,14 @@ static string joinTokens(const vector<string>& tokens) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 100 test expressions                                                */
+/* Test expressions                                                    */
 /* ------------------------------------------------------------------ */
 
 static vector<string> makeTestCases() {
     return {
         // --- Group 1: basic arithmetic (20 cases) ---
-        "1+2", "5-3", "4*6", "8/2", "12+34", "100-25", "7*8", "144/12",
-        "0+5", "9-9", "3*0", "0/7", "123+456", "1000-1", "20*30", "81/9",
+        "1+2", "5-3", "4*6", "8/2", "12+34", "-100-25", "7*8", "144/12",
+        "-1+5", "9-9", "3*0", "0/7", "123+456", "1000-1", "20*30", "81/9",
         "6+7*8", "7*8+6", "8-3+2", "8/4*2",
 
         // --- Group 2: precedence and associativity (20 cases) ---
@@ -380,7 +389,17 @@ static vector<string> makeTestCases() {
 
         // --- Group 5: whitespace and multi-character tokens (10 cases) ---
         "  3 + 4 * 5  ", "sin ( 0 )", "1+ 2", "12 + 3", "1- 2", "100 / 4",
-        "2 * pi", "cos ( pi )", "( 2 + 3 ) * 4", "sin(0)+cos(0)"
+        "2 * pi", "cos ( pi )", "( 2 + 3 ) * 4", "sin(0)+cos(0)",
+
+        // --- Group 6: unary minus (30 cases) ---
+        // A negative operand after a binary operator must be parenthesized:
+        // 5*(-1), 2^(-3), not 5*-1, 2^-3.
+        "-1", "-2", "-(-1)", "-(-2)", "-2^2", "-(1+2)", "-1*5",
+        "-1/5", "-1+5*2", "-2*3", "5+(-1)", "5-(-1)", "5*(-1)",
+        "5/(-1)", "1-(-2)", "1+(-2)", "2^(-2)", "2*(-3)", "2*(-3)+4",
+        "(-2)*3", "(-2)+5", "sin(-1)", "-sin(1)", "cos(-pi)",
+        "-(1+2)*3", "-1^2", "(-2)^2", "2^(-3^2)", "- 1 + 5",
+        "-(-1)*2"
     };
 }
 
@@ -475,8 +494,8 @@ int main(int argc, char** argv) {
     }
 
     const vector<string> cases = makeTestCases();
-    if (cases.size() != 100) {
-        cout << "internal test error: expected 100 cases, got "
+    if (cases.size() != 130) {
+        cout << "internal test error: expected 130 cases, got "
              << cases.size() << "\n";
         return 2;
     }
@@ -488,7 +507,7 @@ int main(int argc, char** argv) {
     cout << "lex_tree differential test: " << cases.size()
          << " cases + 1 long-expression test\n";
     cout << "expected semantics: standard precedence, left associativity, "
-            "right-associative ^\n\n";
+            "right-associative ^, unary minus below ^\n\n";
 
     for (std::size_t i = 0; i < cases.size(); ++i) {
         const string& expr = cases[i];
@@ -557,7 +576,7 @@ int main(int argc, char** argv) {
     bool longPass = runLongExpressionTest(longTerms);
 
     cout << "\n================ Overall ================\n";
-    cout << "100-case suite  : "
+    cout << "expression suite: "
          << (passed == static_cast<int>(cases.size()) ? "PASS" : "FAIL")
          << " (" << passed << "/" << cases.size() << ")\n";
     cout << "long expression: " << (longPass ? "PASS" : "FAIL")

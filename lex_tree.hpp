@@ -95,6 +95,9 @@ class lex_tree{
             std::vector<std::string> right_v(v.begin()+pos+1,v.end());
             cur->left=build(left_v);
             cur->right=build(right_v);
+            if(left_v.empty()&&v[pos]=="-"){
+                cur->left=new node{"0",0,nullptr,nullptr};
+            }
             return cur;
         }
         if(v.front()=="("&&v.back()==")"){//去除包裹表达式的括号
