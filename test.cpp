@@ -77,7 +77,8 @@ static vector<string> referenceLexer(const string& expr) {
                 ++j;
             }
             string word = expr.substr(i, j - i);
-            if (word != "sin" && word != "cos" && word != "e" && word != "pi") {
+            if (word != "sin" && word != "cos" && word != "ln" &&
+                word != "e" && word != "pi") {
                 throw std::runtime_error("unknown identifier: " + word);
             }
             tokens.push_back(word);
@@ -202,6 +203,13 @@ private:
             return std::cos(argument);
         }
 
+        if (accept("ln")) {
+            expect("(");
+            double argument = parseExpression();
+            expect(")");
+            return std::log(argument);
+        }
+
         if (accept("e")) {
             return std::exp(1.0);
         }
@@ -305,7 +313,7 @@ static EvalResult evaluateNode(const node* cur) {
         return okResult(std::pow(lhs.value, rhs.value));
     }
 
-    if (value == "sin" || value == "cos") {
+    if (value == "sin" || value == "cos" || value == "ln") {
         // lex_tree stores a unary call's argument in the right child.
         if (cur->left != nullptr) {
             return errorResult("function '" + value + "' has an unexpected left child");
@@ -318,8 +326,9 @@ static EvalResult evaluateNode(const node* cur) {
         if (!argument.ok) {
             return argument;
         }
-        return okResult(value == "sin" ? std::sin(argument.value)
-                                       : std::cos(argument.value));
+        if (value == "sin") return okResult(std::sin(argument.value));
+        if (value == "cos") return okResult(std::cos(argument.value));
+        return okResult(std::log(argument.value));
     }
 
     if (value == "e" || value == "pi") {
@@ -399,7 +408,15 @@ static vector<string> makeTestCases() {
         "5/(-1)", "1-(-2)", "1+(-2)", "2^(-2)", "2*(-3)", "2*(-3)+4",
         "(-2)*3", "(-2)+5", "sin(-1)", "-sin(1)", "cos(-pi)",
         "-(1+2)*3", "-1^2", "(-2)^2", "2^(-3^2)", "- 1 + 5",
-        "-(-1)*2"
+        "-(-1)*2",
+
+        // --- Group 7: natural logarithm (30 cases) ---
+        "ln(1)", "ln(2)", "ln(e)", "ln(pi)", "ln(1+1)", "ln(2*3)",
+        "ln(e^2)", "ln(2^3)", "ln(1/2)", "ln(8/2)", "2*ln(2)", "ln(2)*2",
+        "ln(2)+1", "1+ln(2)", "ln(2)-1", "1-ln(2)", "ln(2)/2", "2/ln(2)",
+        "sin(ln(1))", "cos(ln(1))", "ln(sin(1))", "ln(cos(0))",
+        "ln(e)+ln(e)", "ln(2)*ln(3)", "ln((1+2))", "ln ( 2 )",
+        "ln(2)^2", "2^ln(2)", "-ln(e)", "ln(-1+2)"
     };
 }
 
@@ -494,8 +511,8 @@ int main(int argc, char** argv) {
     }
 
     const vector<string> cases = makeTestCases();
-    if (cases.size() != 130) {
-        cout << "internal test error: expected 130 cases, got "
+    if (cases.size() != 160) {
+        cout << "internal test error: expected 160 cases, got "
              << cases.size() << "\n";
         return 2;
     }

@@ -17,6 +17,7 @@ std::set<std::string> func={//运算符
     "/",
     "sin",
     "cos",
+    "ln",
     "^"
 };
 std::set<std::string> constant={//常数
@@ -30,7 +31,8 @@ std::map<std::string,int> priority={//运算符优先级，数字越小优先级
     {"/",2},
     {"^",3},
     {"sin",4},
-    {"cos",4}
+    {"cos",4},
+    {"ln",4}
 };
 std::vector<std::string> lexer(std::string str){
     std::string token;
