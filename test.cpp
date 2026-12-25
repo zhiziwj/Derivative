@@ -505,6 +505,11 @@ static bool sameTree(const node* a, const node* b) {
     if (a->type != b->type || a->value != b->value) {
         return false;
     }
+    // + and * are commutative; - / ^ keep their operand order.
+    if (a->type == 2 && (a->value == "+" || a->value == "*")) {
+        return (sameTree(a->left, b->left) && sameTree(a->right, b->right)) ||
+               (sameTree(a->left, b->right) && sameTree(a->right, b->left));
+    }
     return sameTree(a->left, b->left) && sameTree(a->right, b->right);
 }
 
@@ -532,7 +537,21 @@ static bool runDerivativeTests() {
         {"-(x+1)", "0-(1+0)"},
         {"x+(x-2)", "1+(1-0)"},
         {"x-(x+x)", "1-(1+1)"},
-        {"(x+x)-x", "(1+1)-1"}
+        {"(x+x)-x", "(1+1)-1"},
+        {"x*2", "x*0+2*1"},
+        {"2*x", "2*1+x*0"},
+        {"x*x", "x*1+x*1"},
+        {"x*y", "x*1+y*1"},
+        {"(x+1)*2", "(x+1)*0+2*(1+0)"},
+        {"x*(x+1)", "x*(1+0)+(x+1)*1"},
+        {"x*2*x", "(x*2)*1+x*(x*0+2*1)"},
+        {"2*(x-1)", "2*(1-0)+(x-1)*0"},
+        {"x/2", "((1*2)-(x*0))/(2^2)"},
+        {"2/x", "((0*x)-(2*1))/(x^2)"},
+        {"x/x", "((1*x)-(x*1))/(x^2)"},
+        {"x/y", "((1*y)-(x*1))/(y^2)"},
+        {"(x+1)/x", "(((1+0)*x)-((x+1)*1))/(x^2)"},
+        {"x/(x+1)", "((1*(x+1))-(x*(1+0)))/((x+1)^2)"}
     };
 
     int passed = 0;
@@ -550,7 +569,8 @@ static bool runDerivativeTests() {
         cout << "[" << std::setw(2) << std::setfill('0') << (i + 1)
              << std::setfill(' ') << "] " << (pass ? "PASS" : "FAIL")
              << "  " << std::left << std::setw(14) << cases[i].expression
-             << std::right << " expected=" << cases[i].expected << "\n";
+             << std::right << " expected=" << cases[i].expected << "\n"
+             << std::flush;
     }
 
     cout << "derivative cases: " << passed << "/" << cases.size()

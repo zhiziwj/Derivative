@@ -77,6 +77,17 @@ std::vector<std::string> lexer(std::string str){
 class lex_tree{
     node* root;
     private:
+    node* copy(node* x){//深拷贝一棵子树
+        if(x==nullptr){
+            return nullptr;
+        }
+        node* cur=new node();
+        cur->value=x->value;
+        cur->type=x->type;
+        cur->left=copy(x->left);
+        cur->right=copy(x->right);
+        return cur;
+    }
     node* build(std::vector<std::string> v){//递归构建语法树
         if(v.empty()){
             return nullptr;
@@ -156,6 +167,18 @@ class lex_tree{
                     left=cur->left;
                 }
                 return new node{"-",2,diff_node(left),diff_node(cur->right)};
+            }
+            if(cur->value=="*"){
+                node* temp_node=new node{"+",2,nullptr,nullptr};
+                temp_node->left=new node{"*",2,copy(cur->left),diff_node(cur->right)};
+                temp_node->right=new node{"*",2,copy(cur->right),diff_node(cur->left)};
+                return temp_node;
+            }
+            if(cur->value=="/"){
+                node* temp_node=new node{"/",2,nullptr,nullptr};
+                temp_node->left=new node{"-",2,new node{"*",2,copy(cur->right),diff_node(cur->left)},new node{"*",2,copy(cur->left),diff_node(cur->right)}};
+                temp_node->right=new node{"^",2,copy(cur->right),new node{"2",0,nullptr,nullptr}};
+                return temp_node;
             }
             break;
             case 3:
