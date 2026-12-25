@@ -4,9 +4,10 @@
 #include <vector>
 #include <set>
 #include <map>
+#include <cctype>
 struct node{
     std::string value;
-    short type;
+    short type;//0数字或常数，1一元函数，2二元运算符，3变量
     node* left;
     node* right;
 };
@@ -19,6 +20,11 @@ std::set<std::string> func={//运算符
     "cos",
     "ln",
     "^"
+};
+std::set<std::string> unary_func={//一元函数
+    "sin",
+    "cos",
+    "ln"
 };
 std::set<std::string> constant={//常数
     "e",
@@ -92,7 +98,12 @@ class lex_tree{
         if(pos!=-1){//递归
             node* cur=new node();
             cur->value=v[pos];
-            cur->type=1;
+            if(unary_func.count(v[pos])){
+                cur->type=1;
+            }
+            else{
+                cur->type=2;
+            }
             std::vector<std::string> left_v(v.begin(),v.begin()+pos);
             std::vector<std::string> right_v(v.begin()+pos+1,v.end());
             cur->left=build(left_v);
@@ -108,7 +119,12 @@ class lex_tree{
         }
         node* cur=new node();//叶子节点
         cur->value=v[0];
-        cur->type=0;
+        if(std::isalpha(static_cast<unsigned char>(cur->value[0]))&&!constant.count(cur->value)){
+            cur->type=3;
+        }
+        else{
+            cur->type=0;
+        }
         cur->left=nullptr;
         cur->right=nullptr;
         return cur;
@@ -121,9 +137,43 @@ class lex_tree{
         destroy(cur->right);
         delete cur;
     }
+    node* diff_node(const node* cur){
+        switch(cur->type){
+            case 0:
+            return new node{"0",0,nullptr,nullptr};
+            case 1:
+            break;
+            case 2:
+            if(cur->value=="+"){
+                return new node{"+",2,diff_node(cur->left),diff_node(cur->right)};
+            }
+            if(cur->value=="-"){
+                node* left;
+                if(cur->left==nullptr){
+                    left=new node{"0",0,nullptr,nullptr};
+                }
+                else{
+                    left=cur->left;
+                }
+                return new node{"-",2,diff_node(left),diff_node(cur->right)};
+            }
+            break;
+            case 3:
+            return new node{"1",0,nullptr,nullptr};
+        }
+    }
     public:
     lex_tree(std::vector<std::string> v){//由build按优先级构建语法树
         root=build(v);
+    }
+    lex_tree(node* r){
+        root=r;
+    }
+    node* get_root(){
+        return root;
+    }
+    lex_tree diff(){
+        return lex_tree(diff_node(root));
     }
     ~lex_tree(){//释放内存
         destroy(root);

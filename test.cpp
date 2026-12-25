@@ -285,7 +285,7 @@ static EvalResult evaluateNode(const node* cur) {
         return okResult(value);
     }
 
-    if (cur->type != 1) {
+    if (cur->type != 1 && cur->type != 2) {
         return errorResult("unknown node type");
     }
 
@@ -293,6 +293,9 @@ static EvalResult evaluateNode(const node* cur) {
 
     if (value == "+" || value == "-" || value == "*" || value == "/" ||
         value == "^") {
+        if (cur->type != 2) {
+            return errorResult("binary operator has wrong node type");
+        }
         if (cur->left == nullptr || cur->right == nullptr) {
             return errorResult("binary operator '" + value + "' has a missing child");
         }
@@ -315,6 +318,9 @@ static EvalResult evaluateNode(const node* cur) {
 
     if (value == "sin" || value == "cos" || value == "ln") {
         // lex_tree stores a unary call's argument in the right child.
+        if (cur->type != 1) {
+            return errorResult("unary function has wrong node type");
+        }
         if (cur->left != nullptr) {
             return errorResult("function '" + value + "' has an unexpected left child");
         }
@@ -492,6 +498,66 @@ static bool runLongExpressionTest(int terms) {
     return pass;
 }
 
+static bool sameTree(const node* a, const node* b) {
+    if (a == nullptr || b == nullptr) {
+        return a == b;
+    }
+    if (a->type != b->type || a->value != b->value) {
+        return false;
+    }
+    return sameTree(a->left, b->left) && sameTree(a->right, b->right);
+}
+
+struct derivative_case {
+    string expression;
+    string expected;
+};
+
+static bool runDerivativeTests() {
+    const vector<derivative_case> cases = {
+        {"2", "0"},
+        {"e", "0"},
+        {"pi", "0"},
+        {"x", "1"},
+        {"y", "1"},
+        {"x+2", "1+0"},
+        {"2+x", "0+1"},
+        {"x+x", "1+1"},
+        {"x+y", "1+1"},
+        {"x-2", "1-0"},
+        {"2-x", "0-1"},
+        {"x-x", "1-1"},
+        {"x-y", "1-1"},
+        {"-x", "0-1"},
+        {"-(x+1)", "0-(1+0)"},
+        {"x+(x-2)", "1+(1-0)"},
+        {"x-(x+x)", "1-(1+1)"},
+        {"(x+x)-x", "(1+1)-1"}
+    };
+
+    int passed = 0;
+    cout << "\n================ Derivative tests ================\n";
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        lex_tree source(lexer(cases[i].expression));
+        lex_tree actual = source.diff();
+        lex_tree expected(lexer(cases[i].expected));
+
+        bool pass = sameTree(actual.root, expected.root);
+        if (pass) {
+            ++passed;
+        }
+
+        cout << "[" << std::setw(2) << std::setfill('0') << (i + 1)
+             << std::setfill(' ') << "] " << (pass ? "PASS" : "FAIL")
+             << "  " << std::left << std::setw(14) << cases[i].expression
+             << std::right << " expected=" << cases[i].expected << "\n";
+    }
+
+    cout << "derivative cases: " << passed << "/" << cases.size()
+         << " passed\n";
+    return passed == static_cast<int>(cases.size());
+}
+
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -522,7 +588,7 @@ int main(int argc, char** argv) {
     int treeFailures = 0;
 
     cout << "lex_tree differential test: " << cases.size()
-         << " cases + 1 long-expression test\n";
+         << " cases + derivative tests + 1 long-expression test\n";
     cout << "expected semantics: standard precedence, left associativity, "
             "right-associative ^, unary minus below ^\n\n";
 
@@ -590,14 +656,17 @@ int main(int argc, char** argv) {
     cout << "lexer failures  : " << lexerFailures << "\n";
     cout << "tree failures   : " << treeFailures << "\n";
 
+    bool derivativePass = runDerivativeTests();
     bool longPass = runLongExpressionTest(longTerms);
 
     cout << "\n================ Overall ================\n";
     cout << "expression suite: "
          << (passed == static_cast<int>(cases.size()) ? "PASS" : "FAIL")
          << " (" << passed << "/" << cases.size() << ")\n";
+    cout << "derivative tests: " << (derivativePass ? "PASS" : "FAIL") << "\n";
     cout << "long expression: " << (longPass ? "PASS" : "FAIL")
          << " (" << longTerms << " terms)\n";
 
-    return (passed == static_cast<int>(cases.size()) && longPass) ? 0 : 1;
+    return (passed == static_cast<int>(cases.size()) &&
+            derivativePass && longPass) ? 0 : 1;
 }
