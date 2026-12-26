@@ -613,6 +613,85 @@ static bool runDerivativeTests() {
     return passed == static_cast<int>(cases.size());
 }
 
+static bool runToStringTests() {
+    const vector<derivative_case> cases = {
+        {"2", "2"},
+        {"e", "e"},
+        {"pi", "pi"},
+        {"x", "x"},
+        {"y", "y"},
+        {"1+2", "(1+2)"},
+        {"1+2*3", "(1+(2*3))"},
+        {"(1+2)*3", "((1+2)*3)"},
+        {"2*x+3", "((2*x)+3)"},
+        {"x-(x+1)", "(x-(x+1))"},
+        {"x^2", "(x^2)"},
+        {"2^3^2", "(2^(3^2))"},
+        {"x/(x+1)", "(x/(x+1))"},
+        {"sin(x)", "sin(x)"},
+        {"cos(x+1)", "cos((x+1))"},
+        {"ln(x^2)", "ln((x^2))"},
+        {"sin(cos(x))", "sin(cos(x))"},
+        {"sin(x)+1", "(sin(x)+1)"},
+        {"sin(x)^2", "(sin(x)^2)"},
+        {"-x", "(0-x)"},
+        {"-x^2", "(0-(x^2))"}
+    };
+
+    int passed = 0;
+    cout << "\n================ To_string tests ================\n";
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        lex_tree tree(lexer(cases[i].expression));
+        string actual = tree.to_string();
+        bool exact = actual == cases[i].expected;
+        bool roundtrip = false;
+        if (exact) {
+            lex_tree parsed(lexer(actual));
+            roundtrip = sameTree(tree.root, parsed.root);
+        }
+        bool pass = exact && roundtrip;
+        if (pass) {
+            ++passed;
+        }
+        cout << "[" << std::setw(2) << std::setfill('0') << (i + 1)
+             << std::setfill(' ') << "] " << (pass ? "PASS" : "FAIL")
+             << "  " << cases[i].expression
+             << "  actual=" << actual << "\n";
+    }
+    cout << "to_string cases: " << passed << "/" << cases.size()
+         << " passed\n";
+    return passed == static_cast<int>(cases.size());
+}
+
+static bool runDerivativeToStringTests() {
+    const vector<derivative_case> cases = {
+        {"x+2", "(1+0)"},
+        {"x*2", "((x*0)+(2*1))"},
+        {"sin(x)", "(cos(x)*1)"},
+        {"cos(x)", "((-sin(x))*1)"},
+        {"ln(x)", "(1/x)"}
+    };
+
+    int passed = 0;
+    cout << "\n================ Derivative to_string tests ================\n";
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        lex_tree source(lexer(cases[i].expression));
+        lex_tree actual_tree = source.diff();
+        string actual = actual_tree.to_string();
+        bool pass = actual == cases[i].expected;
+        if (pass) {
+            ++passed;
+        }
+        cout << "[" << std::setw(2) << std::setfill('0') << (i + 1)
+             << std::setfill(' ') << "] " << (pass ? "PASS" : "FAIL")
+             << "  " << cases[i].expression
+             << "  actual=" << actual << "\n";
+    }
+    cout << "derivative to_string cases: " << passed << "/" << cases.size()
+         << " passed\n";
+    return passed == static_cast<int>(cases.size());
+}
+
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -712,6 +791,8 @@ int main(int argc, char** argv) {
     cout << "tree failures   : " << treeFailures << "\n";
 
     bool derivativePass = runDerivativeTests();
+    bool toStringPass = runToStringTests();
+    bool derivativeToStringPass = runDerivativeToStringTests();
     bool longPass = runLongExpressionTest(longTerms);
 
     cout << "\n================ Overall ================\n";
@@ -719,9 +800,13 @@ int main(int argc, char** argv) {
          << (passed == static_cast<int>(cases.size()) ? "PASS" : "FAIL")
          << " (" << passed << "/" << cases.size() << ")\n";
     cout << "derivative tests: " << (derivativePass ? "PASS" : "FAIL") << "\n";
+    cout << "to_string tests : " << (toStringPass ? "PASS" : "FAIL") << "\n";
+    cout << "derivative to_string: "
+         << (derivativeToStringPass ? "PASS" : "FAIL") << "\n";
     cout << "long expression: " << (longPass ? "PASS" : "FAIL")
          << " (" << longTerms << " terms)\n";
 
     return (passed == static_cast<int>(cases.size()) &&
-            derivativePass && longPass) ? 0 : 1;
+            derivativePass && toStringPass && derivativeToStringPass &&
+            longPass) ? 0 : 1;
 }

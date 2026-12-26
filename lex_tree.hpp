@@ -207,6 +207,20 @@ class lex_tree{
             return nullptr;
         }
     }
+    std::string print_node(const node* cur){
+        if(cur==nullptr){
+            return "";
+        }
+        if(cur->type==0||cur->type==3){//返回值
+            return cur->value;
+        }
+        if(cur->type==1){//一元函数
+            return cur->value+"("+print_node(cur->right)+")";
+        }
+        if(cur->type==2){//二元函数
+            return "("+print_node(cur->left)+cur->value+print_node(cur->right)+")";
+        }
+    }
     public:
     lex_tree(std::vector<std::string> v){//由build按优先级构建语法树
         root=build(v);
@@ -217,8 +231,11 @@ class lex_tree{
     node* get_root(){
         return root;
     }
-    lex_tree diff(){
+    lex_tree diff(){//求导
         return lex_tree(diff_node(root));
+    }
+    std::string to_string(){//将树转化为字符串格式
+        return print_node(root);
     }
     ~lex_tree(){//释放内存
         destroy(root);
