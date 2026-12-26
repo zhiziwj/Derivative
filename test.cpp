@@ -498,12 +498,25 @@ static bool runLongExpressionTest(int terms) {
     return pass;
 }
 
+static bool is_zero_leaf(const node* cur) {
+    return cur != nullptr && cur->type == 0 && cur->value == "0";
+}
+
 static bool sameTree(const node* a, const node* b) {
     if (a == nullptr || b == nullptr) {
         return a == b;
     }
     if (a->type != b->type || a->value != b->value) {
         return false;
+    }
+    // - with a null left child is treated as 0 - right.
+    if (a->type == 2 && a->value == "-") {
+        if (a->left == nullptr && (b->left == nullptr || is_zero_leaf(b->left))) {
+            return sameTree(a->right, b->right);
+        }
+        if (b->left == nullptr && is_zero_leaf(a->left)) {
+            return sameTree(a->right, b->right);
+        }
     }
     // + and * are commutative; - / ^ keep their operand order.
     if (a->type == 2 && (a->value == "+" || a->value == "*")) {
@@ -551,7 +564,29 @@ static bool runDerivativeTests() {
         {"x/x", "((1*x)-(x*1))/(x^2)"},
         {"x/y", "((1*y)-(x*1))/(y^2)"},
         {"(x+1)/x", "(((1+0)*x)-((x+1)*1))/(x^2)"},
-        {"x/(x+1)", "((1*(x+1))-(x*(1+0)))/((x+1)^2)"}
+        {"x/(x+1)", "((1*(x+1))-(x*(1+0)))/((x+1)^2)"},
+        {"sin(x)", "cos(x)*1"},
+        {"sin(2*x)", "cos(2*x)*(2*1+x*0)"},
+        {"sin(x+1)", "cos(x+1)*(1+0)"},
+        {"sin(x*x)", "cos(x*x)*(x*1+x*1)"},
+        {"sin(sin(x))", "cos(sin(x))*(cos(x)*1)"},
+        {"cos(x)", "(0-sin(x))*1"},
+        {"cos(2*x)", "(0-sin(2*x))*(2*1+x*0)"},
+        {"cos(x+1)", "(0-sin(x+1))*(1+0)"},
+        {"cos(sin(x))", "(0-sin(sin(x)))*(cos(x)*1)"},
+        {"sin(x)*cos(x)", "sin(x)*((0-sin(x))*1)+cos(x)*(cos(x)*1)"},
+        {"ln(x)", "1/x"},
+        {"ln(2*x)", "(2*1+x*0)/(2*x)"},
+        {"ln(x+1)", "(1+0)/(x+1)"},
+        {"ln(sin(x))", "(cos(x)*1)/sin(x)"},
+        {"ln(x*x)", "(x*1+x*1)/(x*x)"},
+        {"ln(2)", "0/2"},
+        {"x^2", "(x^2)*((0*ln(x))+(2*1)/x)"},
+        {"2^x", "(2^x)*((1*ln(2))+(x*0)/2)"},
+        {"e^x", "(e^x)*((1*ln(e))+(x*0)/e)"},
+        {"x^x", "(x^x)*((1*ln(x))+(x*1)/x)"},
+        {"(x+1)^x", "((x+1)^x)*((1*ln(x+1))+(x*(1+0))/(x+1))"},
+        {"2^3", "(2^3)*((0*ln(2))+(3*0)/2)"}
     };
 
     int passed = 0;

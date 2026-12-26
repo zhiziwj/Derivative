@@ -11,14 +11,11 @@ struct node{
     node* left;
     node* right;
 };
-std::set<std::string> func={//运算符
+std::set<std::string> binary_func={//二元运算符
     "+",
     "-",
     "*",
     "/",
-    "sin",
-    "cos",
-    "ln",
     "^"
 };
 std::set<std::string> unary_func={//一元函数
@@ -47,7 +44,7 @@ std::vector<std::string> lexer(std::string str){
         if(str[i]==' '){
             continue;
         }
-        if(func.count(token)||constant.count(token)||token=="("||token==")"){//将括号与运算符还有常数直接分割为token
+        if(binary_func.count(token)||unary_func.count(token)||constant.count(token)||token=="("||token==")"){//将括号与运算符还有常数直接分割为token
             result.push_back(token);
             token.clear();
         }
@@ -148,19 +145,34 @@ class lex_tree{
         destroy(cur->right);
         delete cur;
     }
-    node* diff_node(const node* cur){
+    node* diff_node(const node* cur){//递归求导
         switch(cur->type){
-            case 0:
+            case 0://常数
             return new node{"0",0,nullptr,nullptr};
-            case 1:
+            case 1://一元函数
+            if(cur->value=="sin"){//sin的链式法则
+                node* temp_node=new node{"*",2,nullptr,nullptr};
+                temp_node->left=new node{"cos",1,nullptr,copy(cur->right)};
+                temp_node->right=diff_node(copy(cur->right));
+                return temp_node;
+            }
+            if(cur->value=="cos"){//cos的链式法则
+                node* temp_node=new node{"*",2,nullptr,nullptr};
+                temp_node->left=new node{"-",2,nullptr,new node{"sin",1,nullptr,copy(cur->right)}};
+                temp_node->right=diff_node(copy(cur->right));
+                return temp_node;
+            }
+            if(cur->value=="ln"){
+                return new node{"/",2,diff_node(copy(cur->right)),copy(cur->right)};
+            }
             break;
-            case 2:
-            if(cur->value=="+"){
+            case 2://二元运算符
+            if(cur->value=="+"){//加法求导
                 return new node{"+",2,diff_node(cur->left),diff_node(cur->right)};
             }
-            if(cur->value=="-"){
+            if(cur->value=="-"){//减法求导
                 node* left;
-                if(cur->left==nullptr){
+                if(cur->left==nullptr){//如果是一元负号
                     left=new node{"0",0,nullptr,nullptr};
                 }
                 else{
@@ -168,21 +180,31 @@ class lex_tree{
                 }
                 return new node{"-",2,diff_node(left),diff_node(cur->right)};
             }
-            if(cur->value=="*"){
+            if(cur->value=="*"){//乘法求导
                 node* temp_node=new node{"+",2,nullptr,nullptr};
                 temp_node->left=new node{"*",2,copy(cur->left),diff_node(cur->right)};
                 temp_node->right=new node{"*",2,copy(cur->right),diff_node(cur->left)};
                 return temp_node;
             }
-            if(cur->value=="/"){
+            if(cur->value=="/"){//除法求导
                 node* temp_node=new node{"/",2,nullptr,nullptr};
                 temp_node->left=new node{"-",2,new node{"*",2,copy(cur->right),diff_node(cur->left)},new node{"*",2,copy(cur->left),diff_node(cur->right)}};
                 temp_node->right=new node{"^",2,copy(cur->right),new node{"2",0,nullptr,nullptr}};
                 return temp_node;
             }
+            if(cur->value=="^"){//幂函数求导
+                node* temp_node=new node{"*",2,nullptr,nullptr};
+                temp_node->left=new node{"^",2,copy(cur->left),copy(cur->right)};
+                temp_node->right=new node{"+",2,nullptr,nullptr};
+                temp_node->right->left=new node{"*",2,diff_node(cur->right),new node{"ln",1,nullptr,copy(cur->left)}};
+                temp_node->right->right=new node{"/",2,new node{"*",2,copy(cur->right),diff_node(cur->left)},copy(cur->left)};
+                return temp_node;
+            }
             break;
-            case 3:
+            case 3://变量
             return new node{"1",0,nullptr,nullptr};
+            default:
+            return nullptr;
         }
     }
     public:
